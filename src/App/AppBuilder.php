@@ -197,17 +197,21 @@ final class AppBuilder
                 'window' => (int) ($config['token_window'] ?? 60),
             ];
         }
-        $trustedProxies = [];
-        if (!empty($config['trusted_proxies'])) {
-            $trustedProxies = array_map('trim', explode(',', $config['trusted_proxies']));
-        }
 
         return new RateLimitingMiddleware(
             $container->get(RateLimiter::class),
             $rateLimits,
             $config['ip_source'] ?? 'remote_addr',
-            $trustedProxies
+            self::parseTrustedProxies($config)
         );
+    }
+
+    private static function parseTrustedProxies(array $config): array
+    {
+        if (!empty($config['trusted_proxies'])) {
+            return array_map('trim', explode(',', $config['trusted_proxies']));
+        }
+        return [];
     }
 
     private static function registerRoutes(
@@ -348,6 +352,7 @@ final class AppBuilder
 
             $group->get('/realms', [$realmsController, 'list']);
             $group->post('/realms', [$realmsController, 'create']);
+            $group->get('/realms/options', [$realmsController, 'options']); // static — before {id}
             $group->get(self::REALMS_ID_ROUTE, [$realmsController, 'read']);
             $group->put(self::REALMS_ID_ROUTE, [$realmsController, 'update']);
             $group->delete(self::REALMS_ID_ROUTE, [$realmsController, 'delete']);

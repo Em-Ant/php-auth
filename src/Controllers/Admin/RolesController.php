@@ -30,9 +30,15 @@ class RolesController
         $query = $request->getQueryParams();
         $pagination = $this->paginationFromQuery($query);
 
+        $roleType = $this->queryString($query, 'role_type');
+        if (!in_array($roleType, ['realm', 'client'], true)) {
+            $roleType = null;
+        }
+
         $result = $this->roles->searchAll(
             $this->queryString($query, 'realm_id'),
             $this->queryString($query, 'client_id'),
+            $roleType,
             $pagination['limit'],
             $pagination['offset']
         );

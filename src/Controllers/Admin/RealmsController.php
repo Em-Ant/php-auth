@@ -34,9 +34,14 @@ class RealmsController
 
     public function list(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
     {
-        $pagination = $this->paginationFromQuery($request->getQueryParams());
+        $query = $request->getQueryParams();
+        $pagination = $this->paginationFromQuery($query);
 
-        $result = $this->realms->searchAll($pagination['limit'], $pagination['offset']);
+        $result = $this->realms->searchAll(
+            $pagination['limit'],
+            $pagination['offset'],
+            $this->searchTerm($query, 'q')
+        );
 
         return JsonResponse::paginated(
             $response,
@@ -45,6 +50,16 @@ class RealmsController
             $pagination['limit'],
             $pagination['offset']
         );
+    }
+
+    public function options(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
+    {
+        $items = array_map(
+            static fn(Realm $realm): array => ['id' => $realm->getId(), 'name' => $realm->getName()],
+            $this->realms->findAll()
+        );
+
+        return JsonResponse::create($response, ['items' => $items, 'total' => count($items)]);
     }
 
     public function create(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface

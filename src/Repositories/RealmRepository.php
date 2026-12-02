@@ -21,18 +21,27 @@ class RealmRepository implements IRepo
     }
 
     /**
-     * Paged listing. `total` counts all rows, independent of limit/offset.
+     * Paged listing. `total` counts all rows matching the filter, independent
+     * of limit/offset. `$q` is a bound LIKE pattern from
+     * ValidatesAdminInput::searchTerm; only a submitted filter becomes a
+     * WHERE clause, so values stay bound and are never concatenated.
      *
      * @return array{items: Realm[], total: int}
      */
-    public function searchAll(int $limit, int $offset): array
+    public function searchAll(int $limit, int $offset, ?string $q = null): array
     {
+        $where = $q === null ? '' : "WHERE name LIKE :q ESCAPE '\\'";
+
         $statement = $this->db->prepare(
             "SELECT *, COUNT(*) OVER() AS result_total
              FROM realms
+             $where
              ORDER BY name
              LIMIT :limit OFFSET :offset"
         );
+        if ($q !== null) {
+            $statement->bindValue(':q', $q, \PDO::PARAM_STR);
+        }
         self::bindPageParams($statement, $limit, $offset);
 
         return $this->fetchPagedPage(
@@ -40,6 +49,23 @@ class RealmRepository implements IRepo
             fn(array $r) => self::buildFromData($r),
             'failed to list realms'
         );
+    }
+
+    /**
+     * Every realm, ordered by name.
+     *
+     * @return Realm[]
+     */
+    public function findAll(): array
+    {
+        try {
+            $statement = $this->db->prepare('SELECT * FROM realms ORDER BY name');
+            $statement->execute();
+
+            return array_map(fn(array $r) => self::buildFromData($r), $statement->fetchAll());
+        } catch (\PDOException $e) {
+            throw new StorageFailed('failed to list realms', 0, $e);
+        }
     }
 
     public function create(Realm $realm): Realm

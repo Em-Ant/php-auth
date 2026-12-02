@@ -75,6 +75,77 @@ class AdminRolesTest extends TestCase
         }
     }
 
+    public function testListRolesFilteredByRealmRoleType(): void
+    {
+        $data = $this->assertStatus(200, $this->adminRequest(
+            'GET',
+            '/admin/roles',
+            [],
+            ['realm_id' => self::TEST_REALM, 'role_type' => 'realm']
+        ));
+
+        self::assertGreaterThan(0, $data['total']);
+        foreach ($data['items'] as $role) {
+            self::assertSame(self::TEST_REALM, $role['realm_id']);
+            self::assertNull($role['client_id']);
+        }
+        self::assertContains('basic', array_column($data['items'], 'name'));
+    }
+
+    public function testListRolesFilteredByClientRoleType(): void
+    {
+        $data = $this->assertStatus(200, $this->adminRequest(
+            'GET',
+            '/admin/roles',
+            [],
+            ['realm_id' => self::TEST_REALM, 'role_type' => 'client']
+        ));
+
+        self::assertGreaterThan(0, $data['total']);
+        foreach ($data['items'] as $role) {
+            self::assertSame(self::TEST_REALM, $role['realm_id']);
+            self::assertNotNull($role['client_id']);
+        }
+        self::assertContains('app-user', array_column($data['items'], 'name'));
+    }
+
+    public function testListRolesRoleTypeComposesWithClientFilter(): void
+    {
+        $data = $this->assertStatus(200, $this->adminRequest(
+            'GET',
+            '/admin/roles',
+            [],
+            [
+                'realm_id' => self::TEST_REALM,
+                'client_id' => self::KC_APP_CLIENT,
+                'role_type' => 'client',
+            ]
+        ));
+
+        self::assertGreaterThan(0, $data['total']);
+        foreach ($data['items'] as $role) {
+            self::assertSame(self::KC_APP_CLIENT, $role['client_id']);
+        }
+    }
+
+    public function testListRolesUnknownRoleTypeIsIgnored(): void
+    {
+        $all = $this->assertStatus(200, $this->adminRequest(
+            'GET',
+            '/admin/roles',
+            [],
+            ['realm_id' => self::TEST_REALM]
+        ));
+        $unknown = $this->assertStatus(200, $this->adminRequest(
+            'GET',
+            '/admin/roles',
+            [],
+            ['realm_id' => self::TEST_REALM, 'role_type' => 'not-a-role-type']
+        ));
+
+        self::assertSame($all['total'], $unknown['total']);
+    }
+
     public function testCreateRole(): void
     {
         $data = $this->assertStatus(201, $this->adminRequest('POST', '/admin/roles', [

@@ -285,18 +285,29 @@ class RoleRepository implements IRoleRepo
         }
     }
 
-    public function searchAll(?string $realmId, ?string $clientId, int $limit, int $offset): array
-    {
+    public function searchAll(
+        ?string $realmId,
+        ?string $clientId,
+        ?string $roleType,
+        int $limit,
+        int $offset
+    ): array {
         $stmt = $this->db->prepare(
             "SELECT *, COUNT(*) OVER() AS result_total
              FROM roles
              WHERE (:realm_id IS NULL OR realm_id = :realm_id)
                AND (:client_id IS NULL OR client_id = :client_id)
+               AND (
+                 :role_type IS NULL
+                 OR (:role_type = 'realm' AND client_id IS NULL)
+                 OR (:role_type = 'client' AND client_id IS NOT NULL)
+               )
              ORDER BY name
              LIMIT :limit OFFSET :offset"
         );
         self::bindNullableString($stmt, ':realm_id', $realmId);
         self::bindNullableString($stmt, ':client_id', $clientId);
+        self::bindNullableString($stmt, ':role_type', $roleType);
         self::bindPageParams($stmt, $limit, $offset);
 
         return $this->fetchPagedPage(

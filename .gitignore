@@ -31,7 +31,8 @@ vendor/
 .jspace/
 
 # coverage
-coverage
+coverage/
+build/
 
 # Adminer local config
 db_admin/config.php

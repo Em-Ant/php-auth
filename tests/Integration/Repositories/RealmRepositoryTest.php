@@ -49,4 +49,39 @@ class RealmRepositoryTest extends RepositoryTestCase
         $this->expectException(StorageFailed::class);
         $repo->findByName('web');
     }
+
+    public function testSearchAllFiltersByNamePrefix(): void
+    {
+        $page = $this->repo->searchAll(50, 0, 'adm%');
+
+        self::assertSame(1, $page['total']);
+        self::assertSame('admin', $page['items'][0]->getName());
+    }
+
+    public function testSearchAllWithoutFilterListsEveryRealm(): void
+    {
+        $page = $this->repo->searchAll(50, 0);
+
+        self::assertGreaterThanOrEqual(3, $page['total']);
+        self::assertCount($page['total'], $page['items']);
+    }
+
+    public function testFindAllReturnsEveryRealmSortedByName(): void
+    {
+        $names = array_map(static fn($realm) => $realm->getName(), $this->repo->findAll());
+
+        $sorted = $names;
+        sort($sorted);
+        self::assertSame($sorted, $names);
+        self::assertContains('web', $names);
+        self::assertContains('admin', $names);
+    }
+
+    public function testFindAllStorageFailureThrows(): void
+    {
+        $repo = new RealmRepository(new FailingPdo());
+
+        $this->expectException(StorageFailed::class);
+        $repo->findAll();
+    }
 }

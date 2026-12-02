@@ -731,6 +731,9 @@ ADMIN_NOAUTH=$(curl -sS -o /dev/null -w "%{http_code}" "$BASE/admin/realms")
 ADMIN_BAD=$(curl -sS -o /dev/null -w "%{http_code}" -H "Authorization: Bearer wrong-key" "$BASE/admin/realms")
 [[ "$ADMIN_BAD" = "401" ]] && ok "Admin endpoint returns 401 with wrong token" || fail "Expected 401 with bad token, got $ADMIN_BAD"
 
+ADMIN_OPTIONS_NOAUTH=$(curl -sS -o /dev/null -w "%{http_code}" "$BASE/admin/realms/options")
+[[ "$ADMIN_OPTIONS_NOAUTH" = "401" ]] && ok "Realm options returns 401 without token" || fail "Expected 401 for options, got $ADMIN_OPTIONS_NOAUTH"
+
 # ── Step 15: Admin keys ─────────────────────────────────────
 echo ""
 echo "=== Step 15: Admin — generate keys ==="
@@ -768,6 +771,69 @@ REALM_NAME=$(echo "$REALM_RESP" | sed -n 's/.*"name":"\([^"]*\)".*/\1/p')
 READ_REALM=$(curl -sS -H "$ADMIN_HDR" "$BASE/admin/realms/$ADMIN_CREATED_REALM_ID")
 READ_REALM_NAME=$(echo "$READ_REALM" | sed -n 's/.*"name":"\([^"]*\)".*/\1/p')
 [[ "$READ_REALM_NAME" = "e2e-admin-realm" ]] && ok "Read realm returns correct data" || fail "Read realm name mismatch: $READ_REALM_NAME"
+
+# ── Step 16b: Admin realms — search & options catalog ───────
+echo ""
+echo "=== Step 16b: Admin — realms search & options ==="
+
+# Prefix search narrows to the created realm; a mid-string fragment matches nothing
+RSEARCH=$(curl -sS -H "$ADMIN_HDR" "$BASE/admin/realms?q=e2e-admin")
+RSEARCH_TOTAL=$(echo "$RSEARCH" | python3 -c "import sys,json; print(json.load(sys.stdin).get('total',-1))" 2>/dev/null || echo -1)
+RSEARCH_NAME=$(echo "$RSEARCH" | python3 -c "import sys,json; d=json.load(sys.stdin); print(d['items'][0]['name'] if d['items'] else '')" 2>/dev/null || echo "")
+[[ "$RSEARCH_TOTAL" = "1" && "$RSEARCH_NAME" = "e2e-admin-realm" ]] \
+    && ok "Search realms by name prefix finds e2e-admin-realm" \
+    || fail "Expected total=1 name=e2e-admin-realm for q=e2e-admin, got total=$RSEARCH_TOTAL name=$RSEARCH_NAME"
+
+RMISS=$(curl -sS -H "$ADMIN_HDR" "$BASE/admin/realms?q=admin-realm")
+RMISS_TOTAL=$(echo "$RMISS" | python3 -c "import sys,json; print(json.load(sys.stdin).get('total',-1))" 2>/dev/null || echo -1)
+[[ "$RMISS_TOTAL" = "0" ]] && ok "Substring fragment matches no realm (prefix-only)" || fail "Expected total=0 for q=admin-realm, got $RMISS_TOTAL"
+
+# Blank q behaves like no filter; a bare '%' is escaped, not a match-all wildcard
+RUNFILTERED=$(curl -sS -H "$ADMIN_HDR" "$BASE/admin/realms")
+RUNFILTERED_TOTAL=$(echo "$RUNFILTERED" | python3 -c "import sys,json; print(json.load(sys.stdin).get('total',-1))" 2>/dev/null || echo -1)
+REMPTY=$(curl -sS -H "$ADMIN_HDR" "$BASE/admin/realms?q=%20%20")
+REMPTY_TOTAL=$(echo "$REMPTY" | python3 -c "import sys,json; print(json.load(sys.stdin).get('total',-1))" 2>/dev/null || echo -1)
+[[ "$REMPTY_TOTAL" = "$RUNFILTERED_TOTAL" ]] \
+    && ok "Blank q is ignored (unfiltered total $RUNFILTERED_TOTAL)" \
+    || fail "Blank q changed total: $REMPTY_TOTAL vs $RUNFILTERED_TOTAL"
+
+RWILD=$(curl -sS -H "$ADMIN_HDR" "$BASE/admin/realms?q=%25")
+RWILD_TOTAL=$(echo "$RWILD" | python3 -c "import sys,json; print(json.load(sys.stdin).get('total',-1))" 2>/dev/null || echo -1)
+[[ "$RWILD_TOTAL" = "0" ]] \
+    && ok "Bare '%' matches literally (no realm starts with %), not match-all" \
+    || fail "Expected total=0 for q=%, got $RWILD_TOTAL"
+
+# Filtered total drives the pager
+RPAGED=$(curl -sS -H "$ADMIN_HDR" "$BASE/admin/realms?q=e2e-admin-realm&limit=1&offset=0")
+RPAGED_OK=$(echo "$RPAGED" | python3 -c "import sys,json; d=json.load(sys.stdin); print('1' if d['total']==1 and len(d['items'])==1 and d['limit']==1 and d['offset']==0 else '0')" 2>/dev/null || echo 0)
+[[ "$RPAGED_OK" = "1" ]] \
+    && ok "Realm search composes with pagination (filtered total=1)" \
+    || fail "Filtered realm pagination broken: $RPAGED"
+
+# Options catalog: every realm as exactly {id, name}, sorted by name, no paging envelope
+ROPTIONS=$(curl -sS -H "$ADMIN_HDR" "$BASE/admin/realms/options")
+ROPTIONS_OK=$(printf '%s' "$ROPTIONS" | python3 -c '
+import sys, json
+d = json.load(sys.stdin)
+items = d["items"]
+names = [i["name"] for i in items]
+assert set(d) == {"items", "total"}, d.keys()
+assert d["total"] == len(items), d
+assert names == sorted(names), names
+assert all(set(i) == {"id", "name"} for i in items), items
+assert "e2e-admin-realm" in names, names
+print("1")
+' 2>/dev/null || echo 0)
+ROPTIONS_TOTAL=$(echo "$ROPTIONS" | python3 -c "import sys,json; print(json.load(sys.stdin).get('total',-1))" 2>/dev/null || echo -1)
+[[ "$ROPTIONS_OK" = "1" && "$ROPTIONS_TOTAL" -ge "$RUNFILTERED_TOTAL" ]] \
+    && ok "Realm options returns all $ROPTIONS_TOTAL realms as {id,name}, sorted" \
+    || fail "Realm options invalid (total=$ROPTIONS_TOTAL, unfiltered=$RUNFILTERED_TOTAL): $ROPTIONS"
+
+# Options is unpaginated: limit/offset are ignored
+ROPTIONS_PAGED=$(curl -sS -H "$ADMIN_HDR" "$BASE/admin/realms/options?limit=1&offset=1")
+[[ "$ROPTIONS_PAGED" = "$ROPTIONS" ]] \
+    && ok "Realm options ignores limit/offset" \
+    || fail "Realm options changed with limit/offset: $ROPTIONS_PAGED"
 
 # Update realm
 UPDATE_REALM=$(curl -sS -X PUT -H "$ADMIN_HDR" -H "Content-Type: application/json" \

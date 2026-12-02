@@ -45,6 +45,11 @@
     "cs_fix": "phpcbf src public/index.php --standard=PSR12",
     "test": "@php vendor/bin/phpunit",
     "test:cov": "php -d xdebug.mode=coverage vendor/bin/phpunit --coverage-text",
+    "test:cov-full": "php -d xdebug.mode=coverage vendor/bin/phpunit --coverage-html coverage",
+    "test:crap": [
+      "@php -d xdebug.mode=coverage vendor/bin/phpunit --coverage-crap4j coverage/crap/crap.xml",
+      "@php ./bin/parse-crap.php coverage/crap/crap.xml 15 > coverage/crap/too-much-crap.json"
+    ],
     "test:e2e": "bash bin/e2e-test.sh",
     "test:e2e:kc": "bash bin/e2e-test-keycloak.sh",
     "check": [

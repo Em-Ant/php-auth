@@ -309,6 +309,12 @@ Boolean body fields are strict: they accept JSON booleans (`true`/`false`,
 with `1`/`0` and `"true"`/`"false"` tolerated) and reject anything else with
 `400` — an unrecognized value is never silently coerced to `false`.
 
+List endpoints accept `limit`/`offset` for pagination and `?q=` for ASCII
+case-insensitive **prefix** search: on `/admin/users` the start of `email` or
+`name`, on `/admin/clients` the start of `name` or `uri`, and on
+`/admin/realms` the start of `name`. A mid-string fragment matches nothing;
+`%`, `_` and `\` match literally.
+
 ### Signing keys
 
 | Endpoint | Method | Description |
@@ -327,7 +333,8 @@ realms without an explicit key share the first available key set.
 
 | Endpoint | Method | Description |
 |---|---|---|
-| `/admin/realms` | `GET` | List realms |
+| `/admin/realms` | `GET` | List realms (`?q=` name prefix) |
+| `/admin/realms/options` | `GET` | Every realm as `{id, name}`, sorted by name, unpaginated |
 | `/admin/realms` | `POST` | Create a realm |
 | `/admin/realms/{id}` | `GET` | Read a realm |
 | `/admin/realms/{id}` | `PUT` | Update a realm |

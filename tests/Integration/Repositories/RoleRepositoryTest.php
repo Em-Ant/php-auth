@@ -202,6 +202,26 @@ class RoleRepositoryTest extends RepositoryTestCase
         self::assertSame(['alpha'], $onlyClient);
     }
 
+    public function testSearchAllFiltersByRoleType(): void
+    {
+        $realmId = '9a1a1000-0000-4000-8000-0000000000f4';
+        $clientId = '9a1a1000-0000-4000-8000-0000000000f5';
+
+        RealmFixture::createRealm(self::$pdo, $realmId, 'roles-role-type');
+        RealmFixture::createClient(self::$pdo, $clientId, 'role_type_client', $realmId);
+
+        $this->repo->create(new Role('', $realmId, null, 'type-realm', null, new \DateTime()));
+        $this->repo->create(new Role('', $realmId, $clientId, 'type-client', null, new \DateTime()));
+
+        $realmRoles = $this->repo->searchAll($realmId, null, 'realm', 50, 0);
+        $clientRoles = $this->repo->searchAll($realmId, null, 'client', 50, 0);
+
+        self::assertSame(1, $realmRoles['total']);
+        self::assertSame('type-realm', $realmRoles['items'][0]->getName());
+        self::assertSame(1, $clientRoles['total']);
+        self::assertSame('type-client', $clientRoles['items'][0]->getName());
+    }
+
     private function role(?string $clientId, string $name, ?string $description = null): Role
     {
         return new Role(

@@ -53,10 +53,18 @@ interface RoleRepository
 
     /**
      * Filtered, paged listing. `total` covers all rows matching the filters.
+     * `$roleType` is `realm` (client_id IS NULL) or `client` (client_id IS
+     * NOT NULL); null applies no type filter.
      *
      * @return array{items: Role[], total: int}
      */
-    public function searchAll(?string $realmId, ?string $clientId, int $limit, int $offset): array;
+    public function searchAll(
+        ?string $realmId,
+        ?string $clientId,
+        ?string $roleType,
+        int $limit,
+        int $offset
+    ): array;
 
     public function countUsersByRoleId(string $roleId): int;
 
