@@ -2,8 +2,13 @@ RewriteEngine On
 RewriteBase /id/
 
 # Block sensitive directories and files — redirect to /id
-RewriteRule ^(db|src|keys)(/|$) /id [R,L]
+# (gui_admin is here too: the SPA is only reachable through /admin/gui)
+RewriteRule ^(db|src|keys|gui_admin)(/|$) /id [R,L]
 RewriteRule ^(.*)\.(log|ini)$ /id [R,L]
+
+# Admin GUI SPA (/id/admin/gui) is served by GuiController, never as static
+# files. Must precede the public/ static rule so .js/.css are not rewritten there.
+RewriteRule ^admin/gui(/|$) public/index.php [QSA,END]
 
 # Serve static files from public/ (css, js, images, fonts, etc.)
 RewriteRule ^(.+\.(css|js|ico|svg|png|jpg|jpeg|gif|webp|woff2?|ttf|eot|pdf|txt|xml|json))$ public/$1 [END]

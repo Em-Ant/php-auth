@@ -19,6 +19,7 @@ use AuthServer\Controllers\Admin\UserRolesController;
 use AuthServer\Controllers\Admin\UsersController;
 use AuthServer\Controllers\AuthorizationController;
 use AuthServer\Controllers\ErrorController;
+use AuthServer\Controllers\GuiController;
 use AuthServer\Controllers\IntrospectController;
 use AuthServer\Controllers\LogoutController;
 use AuthServer\Controllers\OidcController;
@@ -412,6 +413,12 @@ final class AppBuilder
             include_once self::PROJECT_ROOT . '/db_admin/index.php';
             die();
         });
+
+        // Admin GUI — prebuilt SPA served from gui_admin/. Attach an IP
+        // allow-list or key-header middleware to these routes to gate it.
+        $gui = $container->get(GuiController::class);
+        $app->get('/admin/gui', [$gui, 'serve']);
+        $app->get('/admin/gui/{path:.*}', [$gui, 'serve']);
 
         // Health endpoints
         $app->get('/health', function (ServerRequestInterface $request, ResponseInterface $response) {

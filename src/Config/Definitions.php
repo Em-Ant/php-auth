@@ -101,6 +101,7 @@ final class Definitions
             'issuer' => $server['issuer'],
             'base_path' => $server['base_path'],
             'keys_root' => $root . '/keys',
+            'gui_root' => $root . '/gui_admin',
             'admin_api_key' => $config['admin']['api_key'] ?? '',
             'admin_realm' => $config['admin']['realm'] ?? 'admin',
             'admin_allow_all' => filter_var($config['admin']['allow_all'] ?? true, FILTER_VALIDATE_BOOLEAN),
@@ -239,6 +240,8 @@ final class Definitions
             OidcController::class => \DI\autowire()
                 ->constructorParameter('issuer', \DI\get('issuer')),
             ErrorController::class => \DI\autowire(),
+            \AuthServer\Controllers\GuiController::class => \DI\autowire()
+                ->constructorParameter('root', \DI\get('gui_root')),
             IntrospectController::class => \DI\autowire(),
             RevokeController::class => \DI\autowire(),
             MigrationsController::class => \DI\autowire(),
