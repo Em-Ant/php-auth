@@ -61,6 +61,21 @@ class SecretsServiceTest extends TestCase
                 'argon2_time_cost' => 1,
                 'argon2_threads' => 1,
             ]],
+            // Multi-thread hashes on builds that support it; single-thread fallback elsewhere.
+            'argon2id multi-thread' => [[
+                'algorithm' => 'argon2id',
+                'argon2_memory_cost' => 512,
+                'argon2_time_cost' => 1,
+                'argon2_threads' => 2,
+            ]],
+            // An invalid thread count throws a ValueError everywhere; the
+            // service must fall back to a single thread, not fail the request.
+            'argon2id unsupported threads (fallback)' => [[
+                'algorithm' => 'argon2id',
+                'argon2_memory_cost' => 512,
+                'argon2_time_cost' => 1,
+                'argon2_threads' => 0,
+            ]],
             'bcrypt' => [[
                 'algorithm' => 'bcrypt',
                 'bcrypt_cost' => 4,
