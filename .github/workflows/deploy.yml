@@ -14,10 +14,20 @@ jobs:
       - name: Cache Composer dependencies
         uses: actions/cache@v4
         with:
-          path: /tmp/composer-cache
-          key: ${{ runner.os }}-${{ hashFiles('**/composer.lock') }}
+          path: ~/.cache/composer
+          key: ${{ runner.os }}-composer-${{ hashFiles('**/composer.lock') }}
+          restore-keys: ${{ runner.os }}-composer-
 
-      - uses: php-actions/composer@8a65f0d3c6a1d17ca4800491a40b5756a4c164f3 # v6.1.2
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          tools: composer:v2
+          coverage: none
+          extensions: mbstring, pdo_sqlite, sqlite3
+
+      - name: Install dependencies
+        run: composer install --no-interaction --no-progress
 
       - name: 'Checks'
         run: composer check
@@ -35,12 +45,20 @@ jobs:
       - name: Cache Composer dependencies
         uses: actions/cache@v4
         with:
-          path: /tmp/composer-cache
-          key: ${{ runner.os }}-${{ hashFiles('**/composer.lock') }}
+          path: ~/.cache/composer
+          key: ${{ runner.os }}-composer-${{ hashFiles('**/composer.lock') }}
+          restore-keys: ${{ runner.os }}-composer-
 
-      - uses: php-actions/composer@8a65f0d3c6a1d17ca4800491a40b5756a4c164f3 # v6.1.2
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
         with:
-          dev: no
+          php-version: '8.4'
+          tools: composer:v2
+          coverage: none
+          extensions: mbstring, pdo_sqlite, sqlite3
+
+      - name: Install dependencies (production)
+        run: composer install --no-interaction --no-progress --no-dev --optimize-autoloader
 
       - name: Create dist forlder
         run: |
